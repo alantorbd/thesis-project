@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>Air Quality & Symptom Prediction</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #edf4ef;
+      color: #19382e;
+      font:
+        15px/1.45 system-ui,
+        sans-serif;
+    }
+    header {
+      background: #133e32;
+      color: white;
+      padding: 25px max(16px, calc((100vw - 880px) / 2));
+    }
+    h1 {
+      font-size: clamp(23px, 4vw, 33px);
+      margin: 0;
+    }
+    header p {
+      color: #deeee4;
+      margin: 5px 0 0;
+    }
+    main {
+      max-width: 912px;
+      margin: auto;
+      padding: 16px;
+    }
+    section {
+      background: white;
+      border: 1px solid #ceded5;
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+    h2 {
+      font-size: 18px;
+      margin: 0;
+    }
+    p {
+      color: #476357;
+      margin: 7px 0 12px;
+    }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+      gap: 9px;
+    }
+    .field,
+    .card {
+      background: #f5faf7;
+      border: 1px solid #cfded5;
+      border-radius: 8px;
+      padding: 9px;
+      display: block;
+      font-weight: 650;
+    }
+    input,
+    select {
+      display: block;
+      width: 100%;
+      font: inherit;
+      font-weight: 400;
+      margin-top: 5px;
+      padding: 6px;
+      border: 1px solid #a9c0b3;
+      border-radius: 5px;
+      background: white;
+    }
+    button {
+      border: 0;
+      border-radius: 7px;
+      background: #165e49;
+      color: white;
+      padding: 8px 12px;
+      cursor: pointer;
+      font: inherit;
+      font-weight: 700;
+    }
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible {
+      outline: 3px solid #559a83;
+      outline-offset: 2px;
+    }
+    .result {
+      margin-top: 10px;
+    }
+    .card small {
+      display: block;
+      margin-top: 4px;
+      font-weight: 500;
+    }
+    .flagged {
+      border: 2px solid #a15510;
+      background: #ffedcc;
+      color: #653306;
+      padding: 8px;
+    }
+    .muted {
+      font-size: 13px;
+    }
+    .reading {
+      display: block;
+      font-size: 20px;
+    }
+    [hidden] {
+      display: none !important;
+    }
+  </style>
+  <header>
+    <h1>Air Quality &amp; Symptom Prediction</h1>
+    <p>DUET thesis project</p>
+  </header>
+  <main>
+    <section>
+      <div class="row">
+        <h2>Environmental readings</h2>
+        <button
+          id="switch-mode"
+          type="button"
+          role="switch"
+          aria-checked="false"
+          aria-label="Automatic sensor mode"
+        >
+          Manual mode
+        </button>
+      </div>
+      <p id="mode-description">Enter sensor values manually.</p>
+      <div id="manual" class="grid"></div>
+      <div id="automatic" class="grid" hidden></div>
+    </section>
+    <section>
+      <h2>Personal &amp; household information</h2>
+      <p>Enter these seven details manually in either mode.</p>
+      <div class="grid">
+        <label class="field">Age (years)<input type="number" /></label>
+        <label class="field"
+          >Sex<select>
+            <option value="">Select</option>
+            <option>Female</option>
+            <option>Male</option>
+          </select></label
+        >
+        <label class="field">Occupation<input /></label>
+        <label class="field">Marital status<input /></label>
+        <label class="field">Cooking location<input /></label>
+        <label class="field"
+          >Mould present?<select>
+            <option value="">Select</option>
+            <option>Yes</option>
+            <option>No</option>
+          </select></label
+        >
+        <label class="field"
+          >Mosquito repellent?<select>
+            <option value="">Select</option>
+            <option>Yes</option>
+            <option>No</option>
+          </select></label
+        >
+      </div>
+    </section>
+    <section>
+      <h2>Symptom results</h2>
+      <p class="muted"></p>
+      <button id="check" type="button">Check inputs</button>
+      <div class="grid result">
+        <div class="card"><strong>Cough</strong><small>Awaiting</small></div>
+        <div class="card"><strong>Wheezing</strong><small>Awaiting</small></div>
+        <div class="card">
+          <strong>Shortness of breath</strong><small>Awaiting</small>
+        </div>
+        <div class="card">
+          <strong>Nasal symptoms</strong><small>Awaiting</small>
+        </div>
+        <div class="card">
+          <strong>No Symptoms</strong><small>Awaiting</small>
+        </div>
+      </div>
+      <p id="status" role="status" hidden></p>
+    </section>
+  </main>
+  <script>
+    const sensors = [
+      ["PM₂.₅", "µg/m³", 40],
+      ["PM₁₀", "µg/m³", 61],
+      ["CO₂", "ppm", 924],
+      ["Estimated CO", "ppm", 56.16],
+      ["Temperature", "°C", 29.9],
+      ["Relative humidity", "%", 52.6],
+    ];
+    const manual = document.querySelector("#manual");
+    const automatic = document.querySelector("#automatic");
+    manual.innerHTML = sensors
+      .map(
+        ([name, unit]) =>
+          `<label class="field">${name} (${unit})<input type="number" step="any"></label>`,
+      )
+      .join("");
+    automatic.innerHTML = sensors
+      .map(
+        ([name, unit, value]) =>
+          `<div class="card">${name}<span class="reading">${value} <small>${unit}</small></span></div>`,
+      )
+      .join("");
+    const mode = document.querySelector("#switch-mode");
+    mode.addEventListener("click", () => {
+      const showAutomatic = automatic.hidden;
+      automatic.hidden = !showAutomatic;
+      manual.hidden = showAutomatic;
+      mode.setAttribute("aria-checked", String(showAutomatic));
+      mode.textContent = showAutomatic ? "Automatic mode" : "Manual mode";
+      document.querySelector("#mode-description").textContent = showAutomatic
+        ? "Sample sensor readings · Device connected"
+        : "Enter sensor values manually. Device not connected";
+    });
+
+    const cards = Array.from(document.querySelectorAll(".result .card"));
+    let previousSelection = 0;
+    document.querySelector("#check").addEventListener("click", () => {
+      const noSymptoms = 1 << (cards.length - 1);
+      const choices = [1, 2, 4, 8, 3, 5, 9, 6, 10, 12, noSymptoms].filter(
+        (choice) => choice !== previousSelection,
+      );
+      const selection = choices[Math.floor(Math.random() * choices.length)];
+      previousSelection = selection;
+      const names = [];
+      cards.forEach((card, index) => {
+        const active = Boolean(selection & (1 << index));
+        card.classList.toggle("flagged", active);
+        card.querySelector("small").textContent = active
+          ? "Highlighted"
+          : "Not highlighted";
+        if (active) names.push(card.querySelector("strong").textContent);
+      });
+      const status = document.querySelector("#status");
+      status.textContent = "Random demo result: " + names.join(" and ");
+      status.hidden = false;
+    });
+  </script>
+</html>
